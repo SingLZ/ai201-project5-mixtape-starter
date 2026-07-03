@@ -66,3 +66,68 @@
 - Playlist ordering is not stored directly on `Song`; it is stored in the `playlist_entries.position` column.
 - Notifications are stored as separate `Notification` records with a `notification_type`, body text, creation time, and read flag.
 - The app has no `/` homepage route, so a browser request to `http://127.0.0.1:5000/` correctly returns 404.
+
+
+## Milestone 2: Bug Reproduction Notes
+
+### Issue #1: My listening streak keeps resetting
+
+**How I reproduced it:**  
+I reproduced this with a controlled date sequence using the streak service directly. I created a test user, called `update_listening_streak()` with Saturday June 15, 2024, then called it again with Sunday June 16, 2024.
+
+**Input / condition:**  
+- First listen: Saturday, 2024-06-15
+- Second listen: Sunday, 2024-06-16
+- These are consecutive calendar days.
+
+**Expected behavior:**  
+The streak should increment from 1 to 2.
+
+**Actual behavior:**  
+The streak stayed at or reset to 1 on Sunday.
+
+**Reproduction status:**  
+Reproduced before making code changes.
+
+---
+
+### Issue #4: I got notified when a friend added my song to a playlist but not when they rated it
+
+**How I reproduced it:**  
+I used the seeded data and submitted a rating request through the song rating endpoint. I had `nova` rate the song `Crown Heights Anthem`, which was originally shared by `simone`. Then I checked `simone`'s notifications.
+
+**Input / condition:**  
+- Rater: `nova`
+- Song: `Crown Heights Anthem`
+- Original sharer: `simone`
+- Request: `POST /songs/<song_id>/rate` with score `5`
+
+**Expected behavior:**  
+The original sharer should receive a `song_rated` notification.
+
+**Actual behavior:**  
+The rating was saved successfully, but no `song_rated` notification was created for the original sharer.
+
+**Reproduction status:**  
+Reproduced before making code changes.
+
+---
+
+### Issue #5: The last song in a playlist never shows up
+
+**How I reproduced it:**  
+I used the seeded `Late Night Vibes` playlist and requested its songs through `GET /playlists/<playlist_id>/songs`. I compared the number of rows in the `playlist_entries` table with the number of songs returned by the API.
+
+**Input / condition:**  
+- Playlist: `Late Night Vibes`
+- Database playlist entry count: 7
+- Endpoint: `GET /playlists/<playlist_id>/songs`
+
+**Expected behavior:**  
+The endpoint should return all 7 songs.
+
+**Actual behavior:**  
+The endpoint returned only 6 songs. The final playlist song was missing.
+
+**Reproduction status:**  
+Reproduced before making code changes.
