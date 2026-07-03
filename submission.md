@@ -131,3 +131,24 @@ The endpoint returned only 6 songs. The final playlist song was missing.
 
 **Reproduction status:**  
 Reproduced before making code changes.
+
+## Milestone 3: Root Cause Analysis Entries
+
+### Issue #1: My listening streak keeps resetting
+
+**How I reproduced it:**  
+I reproduced the bug directly in `services/streak_service.py` by calling `update_listening_streak()` with controlled dates. A test user listened on Saturday June 15, 2024, and then on Sunday June 16, 2024. These dates are consecutive calendar days, so the streak should have gone from 1 to 2. Instead, it stayed at 1.
+
+**How I found the root cause:**  
+I traced the listening flow from `POST /songs/<song_id>/listen` in `routes/songs.py` to `record_listening_event()` in `services/streak_service.py`, then into `update_listening_streak()`. The suspicious branch was the consecutive-day branch because the reproduction case had `days_since_last == 1`, but the streak still did not increment. The exact cause became clear when I saw that the branch also checked `today.weekday() != 6`.
+
+**The root cause:**  
+`datetime.weekday()` returns `6` for Sunday. The code only incremented the streak when `days_since_last == 1 and today.weekday() != 6`. That means a Saturday-to-Sunday listen was treated as a reset case even though it was exactly one calendar day later. The service rules say consecutive calendar days should increment the streak, so excluding Sunday was incorrect.
+
+**Your fix and side-effect check:**  
+I changed the consecutive-day condition to only check `days_since_last == 1`. This preserves the intended behavior: same-day listens do not double count, consecutive days increment, and skipped days reset to 1. I checked the focused streak tests, including first listen, same-day listen, Monday-to-Tuesday, skipped-day reset, and Saturday-to-Sunday.
+
+**AI usage note:**  
+AI helped confirm the navigation path and explain why the Sunday condition was suspicious. I verified the diagnosis by reading `update_listening_streak()` and running the controlled Saturday/Sunday reproduction.
+
+---
