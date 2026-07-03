@@ -171,3 +171,20 @@ I added notification creation after a new rating is successfully committed. If t
 AI helped compare the structure of the working playlist notification path against the rating path. I verified the missing call by reading `notification_service.py` and adding regression tests around the expected notification behavior.
 
 ---
+
+### Issue #5: The last song in a playlist never shows up
+
+**How I reproduced it:**  
+I reproduced this with a playlist containing 5 songs. Calling `get_playlist_songs(playlist_id)` returned only 4 songs. The returned titles were ordered correctly, but the final track was missing.
+
+**How I found the root cause:**  
+I traced the playlist flow from `GET /playlists/<playlist_id>/songs` in `routes/playlists.py` to `get_playlist_songs()` in `services/playlist_service.py`. The SQLAlchemy query correctly joined `Song` to `playlist_entries`, filtered by playlist ID, and ordered by `playlist_entries.position`. The bug was not in the query. The specific cause was the return statement: `return [song.to_dict() for song in songs[:-1]]`.
+
+**The root cause:**  
+The code used the slice `songs[:-1]`, which means every song except the last one. That created an off-by-one error after the query had already returned the correct full list. Any non-empty playlist would lose its final song in the service response.
+
+**Your fix and side-effect check:**  
+I changed the return statement to iterate over `songs` instead of `songs[:-1]`. This returns every queried song while preserving the existing database ordering by playlist position. I checked that multi-song playlists return all songs, order is preserved, and empty playlists still return an empty list.
+
+**AI usage note:**  
+AI helped identify the likely boundary pattern to inspect, but I confirmed the root cause by reading the exact return statement in `get_playlist_songs()` and running the focused playlist tests.
