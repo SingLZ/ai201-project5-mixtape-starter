@@ -152,3 +152,22 @@ I changed the consecutive-day condition to only check `days_since_last == 1`. Th
 AI helped confirm the navigation path and explain why the Sunday condition was suspicious. I verified the diagnosis by reading `update_listening_streak()` and running the controlled Saturday/Sunday reproduction.
 
 ---
+
+### Issue #4: I got notified when a friend added my song to a playlist but not when they rated it
+
+**How I reproduced it:**  
+I created two users, had one user share a song, then had the other user rate that song with `rate_song(user_id, song_id, 5)`. After the rating was saved, I queried `Notification` records for the original song sharer. The rating existed, but there was no `song_rated` notification.
+
+**How I found the root cause:**  
+I traced the route from `POST /songs/<song_id>/rate` in `routes/songs.py` to `rate_song()` in `services/notification_service.py`. Then I compared `rate_song()` with `add_to_playlist()` in the same service file. `add_to_playlist()` explicitly calls `create_notification()` for the original song sharer. `rate_song()` validated the score, looked up the song and user, inserted or updated the `Rating`, and committed it, but never created a notification.
+
+**The root cause:**  
+The rating code path was missing the notification side effect. `rate_song()` saved the rating but did not create a `Notification` for `song.shared_by`, even though the app's notification pattern already existed in `add_to_playlist()`. Because no notification row was inserted, the sharer had no way to see that a friend rated their song.
+
+**Your fix and side-effect check:**  
+I added notification creation after a new rating is successfully committed. If the rating is new and the rater is not the original song sharer, `rate_song()` calls `create_notification()` with type `song_rated`. I avoided self-notifications by checking `song.shared_by != user_id`. I also limited notification creation to new ratings so editing an existing rating does not spam duplicate notifications. I added focused regression tests for friend ratings and self-ratings.
+
+**AI usage note:**  
+AI helped compare the structure of the working playlist notification path against the rating path. I verified the missing call by reading `notification_service.py` and adding regression tests around the expected notification behavior.
+
+---
