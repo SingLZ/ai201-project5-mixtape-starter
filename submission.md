@@ -1,3 +1,11 @@
+## AI Usage
+
+I used AI as a code-reading and debugging assistant during this project. During codebase orientation, I used it to summarize the role of the Flask route files, service files, SQLAlchemy models, and seed data, then verified those summaries by reading the files myself and tracing routes into service functions.
+
+For debugging, I used AI to help structure the investigation path for the three bugs I chose. For the streak issue, AI helped focus the trace from `routes/songs.py` into `services/streak_service.py` and explained the relevance of Python's weekday numbering, but I verified the diagnosis by running a controlled Saturday-to-Sunday reproduction. For the notification issue, AI helped compare the working playlist notification path against the rating path, but I confirmed the missing `create_notification()` behavior by reading `notification_service.py` and checking the database state after a rating. For the playlist issue, AI helped identify the likely off-by-one pattern, but I verified the exact cause by reading the `songs[:-1]` return statement and comparing the playlist entry count against the service response.
+
+AI also helped draft focused reproduction steps and regression-test ideas. I did not rely on AI output alone as proof of correctness; I verified each fix by running the focused tests and checking the behavior that originally reproduced each bug.
+
 # Mixtape Bug Hunt Submission
 
 ## Milestone 1: Codebase Map
